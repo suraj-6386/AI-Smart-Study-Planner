@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Settings — StudyAI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Settings</h1>
+  <p class="page-sub">Manage your account and study preferences.</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="glass-card">
+      <div class="card-body">
+        <div class="section-title mb-4"><i class="bi bi-sliders"></i> Study Preferences</div>
+        <form method="POST" action="{{ url_for('settings') }}">
+          <div class="mb-4">
+            <label class="form-label">Daily Available Study Hours</label>
+            <div class="hours-slider-wrap">
+              <input type="range" name="daily_hours" id="settDailyHours"
+                     class="form-range" min="1" max="16" step="0.5"
+                     value="{{ current_user.daily_hours }}"
+                     oninput="document.getElementById('settHoursVal').textContent=this.value" />
+              <span class="hours-badge" id="settHoursVal">{{ current_user.daily_hours }}</span>
+              <span class="hours-label">hrs/day</span>
+            </div>
+            <small class="text-muted" style="font-size:0.78rem;">
+              The scheduler uses this to allocate sessions each day.
+            </small>
+          </div>
+          <button type="submit" class="btn-primary-glow">
+            <i class="bi bi-check2-circle"></i> Save Settings
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="glass-card">
+      <div class="card-body">
+        <div class="section-title mb-4"><i class="bi bi-person-circle"></i> Account Info</div>
+        <div class="d-flex flex-column gap-3">
+          <div class="d-flex align-items-center gap-3 p-3"
+               style="background:rgba(255,255,255,0.04);border-radius:10px;border:1px solid var(--border-glass);">
+            <div style="width:48px;height:48px;background:linear-gradient(135deg,var(--purple),var(--purple-dark));
+                        border-radius:50%;display:flex;align-items:center;justify-content:center;
+                        font-size:1.3rem;font-weight:700;">
+              {{ current_user.username[0].upper() }}
+            </div>
+            <div>
+              <div style="font-weight:600;font-size:0.95rem;">{{ current_user.username }}</div>
+              <div style="font-size:0.78rem;color:var(--text-muted);">{{ current_user.email }}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:0.85rem;color:var(--text-secondary);">
+            <i class="bi bi-fire" style="color:var(--orange);font-size:1.1rem;"></i>
+            <span><strong style="color:var(--orange);">{{ current_user.streak_count }}</strong>-day study streak</span>
+          </div>
+          <a href="{{ url_for('logout') }}" class="btn-danger-glass d-inline-flex align-items-center gap-2"
+             style="width:fit-content;">
+            <i class="bi bi-box-arrow-left"></i> Sign Out
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

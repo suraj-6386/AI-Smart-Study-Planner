@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Syllabus — StudyAI{% endblock %}
+
+{% block content %}
+<!-- ── Page Header ──────────────────────────────── -->
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+  <div>
+    <h1 class="page-title">Syllabus</h1>
+    <p class="page-sub">Manage your subjects and topics. Mark topics complete to update your progress.</p>
+  </div>
+  <button class="btn-primary-glow" data-bs-toggle="modal" data-bs-target="#addSubjectModal">
+    <i class="bi bi-plus-lg"></i> Add Subject
+  </button>
+</div>
+
+<!-- ── No subjects empty state ──────────────────── -->
+{% if not subjects %}
+<div class="glass-card">
+  <div class="card-body">
+    <div class="empty-state">
+      <i class="bi bi-journal-plus text-purple"></i>
+      <h4>No Subjects Yet</h4>
+      <p class="text-muted mb-3">Add a subject and then break it down into topics to get started.</p>
+      <button class="btn-primary-glow" data-bs-toggle="modal" data-bs-target="#addSubjectModal">
+        <i class="bi bi-plus-lg"></i> Add Your First Subject
+      </button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Subject Accordion ─────────────────────────── -->
+<div class="accordion subject-accordion" id="syllabusAccordion">
+  {% for subj in subjects %}
+  <div class="accordion-item">
+
+    <!-- Accordion Header -->
+    <h2 class="accordion-header" id="heading{{ subj.id }}">
+      <button class="accordion-button {% if not loop.first %}collapsed{% endif %}"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#collapse{{ subj.id }}"
+              aria-expanded="{{ 'true' if loop.first else 'false' }}">
+
+        <div class="subject-header-meta flex-grow-1">
+          <span class="subject-color-dot" style="background:{{ subj.color }};"></span>
+          <span>{{ subj.name }}</span>
+          {% if subj.exam_date %}
+          <span class="badge-glass badge-cyan ms-2" style="font-size:0.72rem;">
+            <i class="bi bi-calendar-event me-1"></i>{{ subj.exam_date.strftime('%b %d') }}
+            &nbsp;·&nbsp;{{ subj.days_until_exam }}d left
+          </span>
+          {% endif %}
+        </div>
+
+        <!-- Progress mini-bar -->
+        <div class="d-flex align-items-center gap-3 me-3">
+          <div style="width:80px;">
+            <div class="prog-bar-wrap">
+              <div class="prog-bar-fill"
+                   style="width:{{ subj.completion_percentage }}%; background:{{ subj.color }};"></div>
+            </div>
+          </div>
+          <span style="font-size:0.78rem; color:var(--text-muted); min-width:42px; text-align:right;">
+            {{ subj.completed_topics }}/{{ subj.total_topics }}
+          </span>
+        </div>
+
+        <!-- Edit/Delete buttons -->
+        <div class="d-flex gap-2 me-3" onclick="event.stopPropagation()">
+          <button class="btn-glass" style="padding:5px 10px; font-size:0.75rem;"
+                  data-bs-toggle="modal" data-bs-target="#editSubjectModal{{ subj.id }}">
+            <i class="bi bi-pencil"></i>
+          </button>
+          <form method="POST" action="{{ url_for('delete_subject', subject_id=subj.id) }}"
+                onsubmit="return confirm('Delete \"{{ subj.name }}\" and all its topics?');">
+            <button type="submit" class="btn-danger-glass" style="padding:5px 10px; font-size:0.75rem;">
+              <i class="bi bi-trash3"></i>
+            </button>
+          </form>
+        </div>
+
+      </button>
+    </h2><!-- /accordion-header -->
+
+    <!-- Accordion Body -->
+    <div id="collapse{{ subj.id }}"
+         class="accordion-collapse collapse {% if loop.first %}show{% endif %}"
+         data-bs-parent="#syllabusAccordion">
+      <div class="accordion-body">
+
+        <!-- Topic List -->
+        {% if subj.topics %}
+          {% for topic in subj.topics %}
+          <div class="topic-row {% if topic.status == 'completed' %}completed{% endif %}"
+               id="topicRow{{ topic.id }}">
+
+            <!-- Checkbox -->
+            <form method="POST" action="{{ url_for('update_topic_status', topic_id=topic.id) }}"
+                  class="topic-check"
+                  data-topic-id="{{ topic.id }}"
+                  data-xhr="true">
+              <input type="hidden" name="status"
+                     value="{{ 'pending' if topic.status == 'completed' else 'completed' }}" />
+              <input type="checkbox"
+                     onchange="this.form.submit()"
+                     {% if topic.status == 'completed' %}checked{% endif %}
+                     title="{{ 'Mark as pending' if topic.status == 'completed' else 'Mark as complete' }}" />
+            </form>
+
+            <!-- Info -->
+            <div class="topic-name {% if topic.status == 'completed' %}done{% endif %} flex-grow-1">
+              {{ topic.name }}
+              {% if topic.description %}
+              <small class="d-block text-muted" style="font-size:0.73rem; font-weight:400;">{{ topic.description }}</small>
+              {% endif %}
+            </div>
+
+            <!-- Badges -->
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+              <span class="badge-glass diff-{{ topic.difficulty }}" style="padding:3px 8px; font-size:0.68rem;">
+                {{ topic.difficulty | capitalize }}
+              </span>
+              {% if topic.priority == 'high' %}
+              <span class="badge-glass badge-red" style="font-size:0.66rem;">High</span>
+              {% endif %}
+              <span class="badge-glass" style="font-size:0.68rem; color:var(--text-muted);">
+                {{ topic.estimated_hrs }}h
+              </span>
+            </div>
+
+            <!-- Delete -->
+            <div class="topic-actions">
+              <form method="POST" action="{{ url_for('delete_topic', topic_id=topic.id) }}"
+                    onsubmit="return confirm('Delete this topic?');">
+                <button type="submit" class="btn-topic-del" title="Delete topic">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </form>
+            </div>
+
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted small mb-3">No topics yet. Add one below.</p>
+        {% endif %}
+
+        <!-- Add Topic Form -->
+        <div class="mt-3 pt-3" style="border-top:1px solid var(--border-glass);">
+          <button class="btn-glass" style="font-size:0.82rem; margin-bottom:12px;"
+                  type="button" data-bs-toggle="collapse"
+                  data-bs-target="#addTopicForm{{ subj.id }}">
+            <i class="bi bi-plus-circle"></i> Add Topic
+          </button>
+          <div class="collapse" id="addTopicForm{{ subj.id }}">
+            <form method="POST" action="{{ url_for('add_topic', subject_id=subj.id) }}"
+                  class="row g-2 align-items-end">
+              <div class="col-12 col-sm-4">
+                <label class="form-label">Topic Name *</label>
+                <input type="text" name="name" class="form-control glass-input" required placeholder="e.g. Recursion" />
+              </div>
+              <div class="col-12 col-sm-4">
+                <label class="form-label">Description</label>
+                <input type="text" name="description" class="form-control glass-input" placeholder="Brief note..." />
+              </div>
+              <div class="col-6 col-sm-2">
+                <label class="form-label">Difficulty</label>
+                <select name="difficulty" class="form-select glass-input">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+              <div class="col-6 col-sm-1">
+                <label class="form-label">Hrs</label>
+                <input type="number" name="estimated_hrs" class="form-control glass-input"
+                       step="0.5" min="0.5" max="20" value="1" />
+              </div>
+              <div class="col-12 col-sm-1">
+                <label class="form-label">Priority</label>
+                <select name="priority" class="form-select glass-input">
+                  <option value="normal" selected>Normal</option>
+                  <option value="high">High</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn-primary-glow" style="font-size:0.85rem;">
+                  <i class="bi bi-plus-lg"></i> Add Topic
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+      </div><!-- /accordion-body -->
+    </div><!-- /accordion-collapse -->
+
+  </div><!-- /accordion-item -->
+
+  <!-- ── Edit Subject Modal ──────────────────────── -->
+  <div class="modal fade" id="editSubjectModal{{ subj.id }}" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content glass-modal">
+        <form method="POST" action="{{ url_for('edit_subject', subject_id=subj.id) }}">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-pencil-fill me-2 text-purple"></i>Edit Subject</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label">Subject Name *</label>
+              <input type="text" name="name" class="form-control glass-input"
+                     value="{{ subj.name }}" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Exam Date</label>
+              <input type="date" name="exam_date" class="form-control glass-input"
+                     value="{{ subj.exam_date.strftime('%Y-%m-%d') if subj.exam_date else '' }}" />
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Color</label>
+              <input type="color" name="color" class="form-control glass-input" style="height:44px;"
+                     value="{{ subj.color }}" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-glass" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn-primary-glow">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div><!-- /accordion -->
+
+<!-- ══════════════════════════════════════════════════
+     ADD SUBJECT MODAL
+══════════════════════════════════════════════════ -->
+<div class="modal fade" id="addSubjectModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-modal">
+      <form method="POST" action="{{ url_for('add_subject') }}">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-book-fill me-2 text-purple"></i>Add New Subject</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Subject Name *</label>
+            <input type="text" name="name" class="form-control glass-input"
+                   required placeholder="e.g. Data Structures" autofocus />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Exam Date</label>
+            <input type="date" name="exam_date" class="form-control glass-input" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Subject Color</label>
+            <input type="color" name="color" class="form-control glass-input"
+                   style="height:44px;" value="#6c63ff" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-glass" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn-primary-glow">
+            <i class="bi bi-plus-lg"></i> Add Subject
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

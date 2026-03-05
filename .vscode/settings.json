@@ -1,0 +1,20 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^cd \"c:\\\\Users\\\\sg022\\\\OneDrive\\\\Desktop\\\\AI Project\\\\smart_study_planner\" ; C:/Users/sg022/AppData/Local/Programs/Python/Python314/python\\.exe test_project\\.py$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^pip list \\| findstr Flask$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd \"c:\\\\Users\\\\sg022\\\\OneDrive\\\\Desktop\\\\AI Project\\\\smart_study_planner\" ; python -c \"import flask_login; print\\('Flask-Login import successful'\\)\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd \"c:\\\\Users\\\\sg022\\\\OneDrive\\\\Desktop\\\\AI Project\\\\smart_study_planner\" ; python app\\.py$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

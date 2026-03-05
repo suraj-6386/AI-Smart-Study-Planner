@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — StudyAI{% endblock %}
+
+{% block content %}
+<!-- ── Page Header ──────────────────────────────── -->
+<div class="page-header">
+  <h1 class="page-title">Good day, {{ user.username }} 👋</h1>
+  <p class="page-sub">
+    {% set today_str = today.strftime('%A, %B %d, %Y') %}
+    {{ today_str }} &nbsp;·&nbsp;
+    <span style="color:var(--orange);"><i class="bi bi-fire"></i> {{ user.streak_count }}-day streak</span>
+  </p>
+</div>
+
+<!-- ── Stat Cards Row ───────────────────────────── -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card purple">
+      <div class="stat-icon purple"><i class="bi bi-journal-check"></i></div>
+      <div class="stat-info">
+        <div class="stat-value" style="color:var(--purple-light);">
+          {{ subjects | sum(attribute='completed_topics') }}
+        </div>
+        <div class="stat-label">Topics Done</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card cyan">
+      <div class="stat-icon cyan"><i class="bi bi-clock-history"></i></div>
+      <div class="stat-info">
+        <div class="stat-value" style="color:var(--cyan);">
+          {{ weekly.total_actual_hrs | round(1) }}h
+        </div>
+        <div class="stat-label">This Week</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card green">
+      <div class="stat-icon green"><i class="bi bi-fire"></i></div>
+      <div class="stat-info">
+        <div class="stat-value" style="color:var(--green);">{{ user.streak_count }}</div>
+        <div class="stat-label">Day Streak</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card orange">
+      <div class="stat-icon orange"><i class="bi bi-lightning-charge-fill"></i></div>
+      <div class="stat-info">
+        <div class="stat-value" style="color:var(--orange);">{{ subjects | length }}</div>
+        <div class="stat-label">Subjects</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main Grid ────────────────────────────────── -->
+<div class="row g-4">
+
+  <!-- Left Column -->
+  <div class="col-lg-8">
+
+    <!-- Today's Schedule -->
+    <div class="glass-card mb-4">
+      <div class="card-body">
+        <div class="section-header">
+          <div class="section-title">
+            <i class="bi bi-calendar-day"></i> Today's Schedule
+          </div>
+          <a href="{{ url_for('timetable') }}" class="btn-glass" style="padding:6px 14px; font-size:0.78rem;">
+            <i class="bi bi-calendar3"></i> Full Timetable
+          </a>
+        </div>
+
+        {% if today_slots %}
+          <div class="d-flex flex-column gap-2">
+            {% for slot in today_slots %}
+            <div class="schedule-slot">
+              <div class="slot-color" style="background:{{ slot.topic.subject.color }};"></div>
+              <div class="slot-info">
+                <div class="slot-topic">{{ slot.topic.name }}</div>
+                <div class="slot-sub">{{ slot.topic.subject.name }}
+                  {% if slot.is_revision %}<span class="badge-glass badge-orange ms-1">Revision</span>{% endif %}
+                </div>
+              </div>
+              <div class="slot-hours">{{ slot.allocated_hrs }}h</div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state py-4">
+            <i class="bi bi-calendar-x text-muted" style="font-size:2.5rem;"></i>
+            <p class="text-muted mt-2 mb-3">No sessions scheduled for today.</p>
+            <a href="{{ url_for('timetable') }}" class="btn-primary-glow" style="font-size:0.85rem;">
+              <i class="bi bi-magic"></i> Generate Timetable
+            </a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Weekly Bar Chart -->
+    <div class="glass-card mb-4">
+      <div class="card-body">
+        <div class="section-title mb-3"><i class="bi bi-bar-chart-fill"></i> Weekly Study Hours</div>
+        <div style="height:220px; position:relative;">
+          <canvas id="weeklyBarChart"></canvas>
+        </div>
+        <div class="d-flex gap-4 mt-3" style="font-size:0.78rem;">
+          <span><span style="color:var(--purple);">&#9632;</span> Actual:
+            <strong style="color:var(--text-primary);">{{ weekly.total_actual_hrs | round(1) }}h</strong>
+          </span>
+          <span><span style="color:var(--cyan);">&#9632;</span> Planned:
+            <strong style="color:var(--text-primary);">{{ weekly.total_planned_hrs | round(1) }}h</strong>
+          </span>
+          <span style="color:var(--text-muted);">
+            Efficiency:
+            <strong style="color:{% if weekly.efficiency >= 90 %}var(--green){% elif weekly.efficiency >= 60 %}var(--yellow){% else %}var(--red){% endif %};">
+              {{ weekly.efficiency | round(0) | int }}%
+            </strong>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subject Progress -->
+    <div class="glass-card">
+      <div class="card-body">
+        <div class="section-title mb-3"><i class="bi bi-graph-up-arrow"></i> Subject Progress</div>
+        {% if subject_progress %}
+          {% for sp in subject_progress %}
+          <div class="subject-progress-item">
+            <div class="sp-dot" style="background:{{ sp.color }};"></div>
+            <div class="sp-name">{{ sp.name }}</div>
+            <div class="sp-bar-wrap">
+              <div class="prog-bar-wrap">
+                <div class="prog-bar-fill"
+                     style="width:{{ sp.pct }}%; background: linear-gradient(90deg, {{ sp.color }}, {{ sp.color }}88);"></div>
+              </div>
+            </div>
+            <div class="sp-pct">{{ sp.pct }}%</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted small">Add subjects in Syllabus to track progress.</p>
+        {% endif %}
+      </div>
+    </div>
+
+  </div><!-- /Left Column -->
+
+  <!-- Right Column -->
+  <div class="col-lg-4">
+
+    <!-- Donut Chart -->
+    <div class="glass-card mb-4">
+      <div class="card-body text-center">
+        <div class="section-title mb-3" style="justify-content:center;">
+          <i class="bi bi-pie-chart-fill"></i> Completion
+        </div>
+        <canvas id="donutChart" style="max-width:200px; margin:0 auto; display:block;"></canvas>
+      </div>
+    </div>
+
+    <!-- Exam Countdowns -->
+    {% if countdowns %}
+    <div class="glass-card mb-4">
+      <div class="card-body">
+        <div class="section-title mb-3"><i class="bi bi-hourglass-split"></i> Exam Countdowns</div>
+        <div class="d-flex flex-column gap-2">
+          {% for c in countdowns[:5] %}
+          <div class="countdown-card {% if c.urgent %}urgent{% endif %}">
+            <div class="countdown-dot" style="background:{{ c.color }};"></div>
+            <div class="countdown-info">
+              <div class="countdown-name">{{ c.name }}</div>
+              <div class="countdown-date">{{ c.exam_date }}</div>
+            </div>
+            <div class="countdown-days">
+              {{ c.days }}
+              <small>days</small>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Revision Alerts -->
+    {% if revision_topics %}
+    <div class="glass-card mb-4">
+      <div class="card-body">
+        <div class="section-title mb-3" style="color:var(--orange);">
+          <i class="bi bi-exclamation-triangle-fill"></i> Needs Revision
+        </div>
+        <div class="d-flex flex-column gap-2">
+          {% for t in revision_topics[:6] %}
+          <div class="revision-pill">
+            <i class="bi bi-arrow-repeat"></i>
+            <span style="font-size:0.82rem;">{{ t.name }}</span>
+            <span class="badge-glass badge-orange ms-auto" style="font-size:0.68rem;">
+              {{ t.subject.name }}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Log Study Session -->
+    <div class="glass-card">
+      <div class="card-body">
+        <div class="section-title mb-3"><i class="bi bi-plus-circle-fill"></i> Log Session</div>
+        <form method="POST" action="{{ url_for('log_session') }}">
+          <div class="mb-3">
+            <label class="form-label">Topic (optional)</label>
+            <select name="topic_id" class="form-select glass-input">
+              <option value="">— General study —</option>
+              {% for subj in subjects %}
+                <optgroup label="{{ subj.name }}">
+                  {% for topic in subj.topics %}
+                    <option value="{{ topic.id }}">{{ topic.name }}</option>
+                  {% endfor %}
+                </optgroup>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Hours Studied</label>
+            <input type="number" name="hours" class="form-control glass-input"
+                   step="0.25" min="0.25" max="24" value="1" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Notes (optional)</label>
+            <textarea name="notes" class="form-control glass-input" rows="2"
+                      placeholder="What did you cover?"></textarea>
+          </div>
+          <button type="submit" class="btn-primary-glow w-100">
+            <i class="bi bi-check2-circle"></i> Log Session
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div><!-- /Right Column -->
+</div><!-- /row -->
+{% endblock %}

@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Timetable — StudyAI{% endblock %}
+
+{% block content %}
+<!-- ── Page Header ──────────────────────────────── -->
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+  <div>
+    <h1 class="page-title">AI Timetable</h1>
+    <p class="page-sub">Auto-generated study schedule based on difficulty, exam proximity & priority.</p>
+  </div>
+
+  <!-- Generate form -->
+  <form method="POST" action="{{ url_for('generate_timetable') }}" class="d-flex gap-2 align-items-center">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <label class="form-label mb-0" style="font-size:0.82rem;color:var(--text-muted);white-space:nowrap;">
+        Horizon:
+      </label>
+      <select name="horizon_days" class="form-select glass-input" style="width:100px; font-size:0.85rem;">
+        <option value="7">7 days</option>
+        <option value="14">14 days</option>
+        <option value="30" selected>30 days</option>
+        <option value="60">60 days</option>
+      </select>
+    </div>
+    <button type="submit" class="btn-primary-glow">
+      <i class="bi bi-magic"></i> Generate
+    </button>
+  </form>
+</div>
+
+<!-- ── Subjects legend ───────────────────────────── -->
+{% if subjects %}
+<div class="glass-card mb-4">
+  <div class="card-body" style="padding:14px 20px;">
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <span style="font-size:0.8rem; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:.5px;">
+        Subjects:
+      </span>
+      {% for subj in subjects %}
+      <span style="display:flex; align-items:center; gap:6px; font-size:0.83rem;">
+        <span style="width:10px;height:10px;border-radius:50%;background:{{ subj.color }};display:inline-block;"></span>
+        {{ subj.name }}
+        <span style="color:var(--text-muted);">({{ subj.completion_percentage }}%)</span>
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Schedule View ─────────────────────────────── -->
+{% if schedule_by_date %}
+  <div class="d-flex flex-column gap-3">
+    {% for day_date, slots in schedule_by_date.items() | sort %}
+    {% set is_today = (day_date == today) %}
+    <div class="day-block">
+
+      <!-- Day Header -->
+      <div class="day-header {% if is_today %}today-header{% endif %}">
+        <div>
+          <span class="day-label {% if is_today %}today-label{% endif %}">
+            {% if is_today %}
+              <i class="bi bi-star-fill me-1" style="color:var(--yellow);font-size:0.8rem;"></i>
+              Today — {{ day_date.strftime('%A, %B %d') }}
+            {% else %}
+              {{ day_date.strftime('%A, %B %d') }}
+            {% endif %}
+          </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="day-total-hrs">
+            {{ slots | sum(attribute='allocated_hrs') | round(1) }}h scheduled
+          </span>
+          <span class="badge-glass" style="font-size:0.72rem;">
+            {{ slots | length }} topic{{ 's' if slots | length != 1 else '' }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Slots -->
+      {% for slot in slots %}
+      <div class="timetable-slot">
+        <div class="ts-color" style="background:{{ slot.topic.subject.color }};"></div>
+        <div class="ts-info">
+          <div class="ts-topic">
+            {{ slot.topic.name }}
+            {% if slot.is_revision %}
+            <span class="ts-revision-badge ms-1"><i class="bi bi-arrow-repeat"></i> Revision</span>
+            {% endif %}
+          </div>
+          <div class="ts-subject">{{ slot.topic.subject.name }}</div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+          <!-- Difficulty badge -->
+          <span class="badge-glass diff-{{ slot.topic.difficulty }}" style="font-size:0.68rem;">
+            {{ slot.topic.difficulty | capitalize }}
+          </span>
+          <!-- Priority score pill -->
+          <span title="Priority Score" style="font-size:0.72rem; color:var(--text-muted);">
+            <i class="bi bi-lightning-fill" style="color:var(--yellow);"></i>
+            {{ slot.priority_score | round(1) }}
+          </span>
+          <div class="ts-hrs">{{ slot.allocated_hrs }}h</div>
+        </div>
+      </div>
+      {% endfor %}
+
+    </div><!-- /day-block -->
+    {% endfor %}
+  </div>
+
+{% else %}
+  <!-- Empty State -->
+  <div class="glass-card">
+    <div class="card-body">
+      <div class="empty-state">
+        <i class="bi bi-calendar-x text-purple"></i>
+        <h4>No Schedule Yet</h4>
+        <p class="text-muted mb-1">
+          Hit <strong style="color:var(--purple-light);">Generate</strong> to have the AI create your
+          personalised study timetable.
+        </p>
+        <p class="text-muted small">
+          Make sure you've added subjects and topics in the
+          <a href="{{ url_for('syllabus') }}">Syllabus</a> first.
+        </p>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<!-- ── Quick Stats Row (if schedule exists) ──────── -->
+{% if schedule_by_date %}
+<div class="row g-3 mt-2">
+  <div class="col-6 col-md-3">
+    <div class="stat-card purple">
+      <div class="stat-icon purple"><i class="bi bi-calendar-week"></i></div>
+      <div class="stat-info">
+        <div class="stat-value" style="color:var(--purple-light);">{{ schedule_by_date | length }}</div>
+        <div class="stat-label">Study Days</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card cyan">
+      <div class="stat-icon cyan"><i class="bi bi-journals"></i></div>
+      <div class="stat-info">
+        {% set total_slots = schedule_by_date.values() | sum(attribute='__len__') %}
+        <div class="stat-value" style="color:var(--cyan);">
+          {% set ns = namespace(count=0) %}
+          {% for day_slots in schedule_by_date.values() %}
+            {% set ns.count = ns.count + (day_slots | length) %}
+          {% endfor %}
+          {{ ns.count }}
+        </div>
+        <div class="stat-label">Total Slots</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card green">
+      <div class="stat-icon green"><i class="bi bi-clock-fill"></i></div>
+      <div class="stat-info">
+        {% set ns2 = namespace(hrs=0.0) %}
+        {% for day_slots in schedule_by_date.values() %}
+          {% for s in day_slots %}
+            {% set ns2.hrs = ns2.hrs + s.allocated_hrs %}
+          {% endfor %}
+        {% endfor %}
+        <div class="stat-value" style="color:var(--green);">{{ ns2.hrs | round(1) }}h</div>
+        <div class="stat-label">Total Hours</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card orange">
+      <div class="stat-icon orange"><i class="bi bi-arrow-repeat"></i></div>
+      <div class="stat-info">
+        {% set ns3 = namespace(rev=0) %}
+        {% for day_slots in schedule_by_date.values() %}
+          {% for s in day_slots %}
+            {% if s.is_revision %}{% set ns3.rev = ns3.rev + 1 %}{% endif %}
+          {% endfor %}
+        {% endfor %}
+        <div class="stat-value" style="color:var(--orange);">{{ ns3.rev }}</div>
+        <div class="stat-label">Revision Slots</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
